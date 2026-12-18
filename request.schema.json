@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+          },
+          "op": {
+            "enum": [
+              "add",
+              "sub",
+              "mul",
+              "div",
+              "percent",
+              "change",
+              "change_pct",
+              "round"
+            ]
+          },
+          "args": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 160,
+                  "pattern": "^-?[0-9]+([./][0-9]+)?$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\$[A-Za-z][A-Za-z0-9_]{0,31}$"
+                }
+              ]
+            }
+          },
+          "claim": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^-?[0-9]+([./][0-9]+)?$"
+          },
+          "atol": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^-?[0-9]+([./][0-9]+)?$"
+          }
+        },
+        "required": [
+          "name",
+          "op",
+          "args"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "atol": [
+            "claim"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "steps"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,3 @@
+{"id":"discount","steps":[{"name":"sale","op":"change","args":["100","-20"],"claim":"80"},{"name":"final","op":"change","args":["$sale","20"],"claim":"100"}]}
+{"id":"decimal","steps":[{"name":"sum","op":"add","args":["0.1","0.2"],"claim":"0.3"}]}
+{"id":"third","steps":[{"name":"ratio","op":"div","args":["1","3"]},{"name":"display","op":"round","args":["$ratio","2"],"claim":"0.33"}]}
