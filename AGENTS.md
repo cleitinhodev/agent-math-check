@@ -20,3 +20,14 @@
 4. For polynomial equivalence replay a different result using the returned witness.
    Check domain restrictions separately. On error route to a suitable solver.
 5. Pin the release when recording regression cases. The worker is stateless.
+
+## Catalog protocol v0.3.0
+
+- Search cheaply with python -I lookup.py --brief --limit 3 QUERY.
+- Fetch an exact record via python -I lookup.py --id ID. Inspect domain and
+  common_error. Check that the quantity requested matches the formula.
+- Use python -I lookup.py --verify --id ID before adapting a sensitive calculation.
+  The counterexample is an intentionally failing probe. Its expect object is partial.
+- Copy request, replace inputs, remove fixture claims and insert only independent
+  predictions. Keep paired vectors aligned. Keep rates in [0,1].
+- Use new version branches for releases. Preserve prior version refs.

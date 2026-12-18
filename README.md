@@ -1,4 +1,4 @@
-# agent-math-check · 0.2.0
+# agent-math-check · 0.3.0
 
 Offline arithmetic tool for AI agents. Send named operations and optional predicted
 values. Receive exact fractions, signed differences and the first failed claim.
@@ -7,12 +7,12 @@ One process can handle a stream of independent requests. Python 3.10+, standard 
 ## Agent discovery · exact unit conversion, dimensional analysis, symbolic polynomial identity testing
 
 Fetch only [agent_math.py](agent_math.py) for execution. Use the full release
-for retrieval and regression vectors. Pin v0.2.0 when replaying results.
+for retrieval and regression vectors. Pin v0.3.0 when replaying results.
 
 | Need | Entry point | Decision |
 | --- | --- | --- |
 | Inspect operations and unit symbols | `{"mode":"describe"}` | status ready |
-| Retrieve a formula, caveat and replayable input/output | `python lookup.py energy kWh` | rank by shared tokens |
+| Retrieve a formula, caveat and replayable input/output | `python lookup.py energy kWh` | weighted token overlap |
 | Validate a dimensional chain | `mode=units` | inspect errors before claims |
 | Compare two polynomial formulas | `mode=equivalence` | equivalent, different or error |
 | Check rational claims | omit mode | computed, matched, mismatch or error |
@@ -20,8 +20,58 @@ for retrieval and regression vectors. Pin v0.2.0 when replaying results.
 [notes.jsonl](notes.jsonl) is a compact retrieval index with English and Portuguese keywords.
 Join on id to [requests](recipes.jsonl) and [expected responses](recipes.expected.jsonl).
 The lookup CLI emits one JSON record per hit. Empty query returns all records.
-Some fixtures intentionally fail. Replace sample data and claims before using them.
+Replace sample data and remove sample claims before computing new results.
 Matching uses whole tokens with accent folding. A zero-hit query emits no lines.
+
+### Executable catalog (v0.3.0)
+
+18 records, 18 counterexamples and 9 invalid-input probes. No external services.
+Retrieve by keyword, then pin the selected id. Tags and ids rank above body text.
+All search and execution commands support isolated Python mode.
+
+```sh
+python -I lookup.py --brief --limit 2 pooled rate
+python -I lookup.py --id pooled_rate
+python -I lookup.py --id pooled_rate --request | python -I agent_math.py
+python -I lookup.py --verify
+```
+
+Full rows include formula, domain, guard, common_error, algorithm, complexity,
+request, expected and counterexample. New formula rows also include invalid.
+[Cases](cases.jsonl) use partial expected fields for failures. Verification checks
+the complete successful response and the listed failure fields. Exit 0 means
+all selected checks passed, 1 failure or empty selection, 2 catalog or usage error.
+Ordinary lookup emits no lines when no record matches.
+
+### Formula mode
+
+```json
+{"mode":"formula","formula":"pooled_rate","inputs":{"successes":["1","9"],"trials":["2","90"]},"claim":"0.3"}
+```
+
+This detects a mismatch. The two groups have rates 1/2 and 1/10. The pooled
+rate is 10/92 = 5/46. The unweighted average 0.3 answers a different question.
+Return shape matches arithmetic with one step named after the formula.
+Fields claim and atol are optional, with atol requiring claim. Leave both out
+when computing a new value. Use numeric strings, vectors of 1–256 entries and
+equal lengths for paired data. Units must already be consistent.
+
+| Formula | Inputs | Domain |
+| --- | --- | --- |
+| weighted_mean | values, weights | nonnegative weights with positive sum |
+| pooled_rate | successes, trials | disjoint groups, integer counts, positive trials |
+| sample_variance | values | n >= 2, divisor n-1 |
+| population_variance | values | divisor n |
+| regression_slope, regression_intercept | x, y | ordinary least squares, nonconstant predictor |
+| interpolate | x0, y0, x1, y1, x | closed interval, distinct x endpoints |
+| bayes_binary | prior, hit, false_positive | probabilities in [0,1], positive evidence |
+| mean_speed | distances, speeds | positive segments without stops |
+
+Complexity counts arithmetic operations. Rational bit costs depend on the data.
+Length, range and denominator checks are enforced. Sampling assumptions, overlap,
+units, meaningful domains and model suitability remain caller responsibilities.
+On result_limit preserve the original data and switch to a higher-capacity solver.
+Check the [schema](request.schema.json) for input shapes. Runtime validates domains.
 
 ### Units
 
@@ -73,7 +123,7 @@ See [AGENTS.md](AGENTS.md) for routing and retries. No registration or network c
 ```
 
 ```json
-{"version":"0.2.0","steps":[{"name":"sale","value":"80","match":true,"delta":"0"},{"name":"final","value":"96","match":false,"delta":"-4"}],"first_mismatch":"final","status":"mismatch"}
+{"version":"0.3.0","steps":[{"name":"sale","value":"80","match":true,"delta":"0"},{"name":"final","value":"96","match":false,"delta":"-4"}],"first_mismatch":"final","status":"mismatch"}
 ```
 
 ## Arithmetic and shared step contract

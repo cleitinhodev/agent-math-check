@@ -5,7 +5,7 @@ import re
 import sys
 from fractions import Fraction
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 LIMIT = 65536
 OPS = {
     "add": lambda a, b: a + b,
@@ -234,6 +234,104 @@ def compare(request, response):
                 left=str(left.get((), 0)), right=str(right.get((), 0)))
 
 
+# Fields and their shapes are also exposed to agents through describe.
+FORMULAS = {
+    "weighted_mean": {"values": "vector", "weights": "vector"},
+    "pooled_rate": {"successes": "vector", "trials": "vector"},
+    "sample_variance": {"values": "vector"},
+    "population_variance": {"values": "vector"},
+    "regression_slope": {"x": "vector", "y": "vector"},
+    "regression_intercept": {"x": "vector", "y": "vector"},
+    "interpolate": dict.fromkeys(("x0", "y0", "x1", "y1", "x"), "scalar"),
+    "bayes_binary": dict.fromkeys(("prior", "hit", "false_positive"), "scalar"),
+    "mean_speed": {"distances": "vector", "speeds": "vector"},
+}
+
+
+def total(items):
+    acc = Fraction(0)
+    for item in items:
+        acc = bounded(acc + bounded(item))
+    return acc
+
+
+def calculate(name, data):
+    if name == "weighted_mean":
+        xs, ws = data["values"], data["weights"]
+        require(all(w >= 0 for w in ws), "negative_weight")
+        weight = total(ws)
+        require(weight > 0, "zero_weight")
+        return total(x*w for x, w in zip(xs, ws)) / weight
+
+    if name == "pooled_rate":
+        successes, trials = data["successes"], data["trials"]
+        require(all(a.denominator == b.denominator == 1 and 0 <= a <= b and b > 0
+                    for a, b in zip(successes, trials)), "invalid_counts")
+        return total(successes) / total(trials)
+
+    if name.endswith("_variance"):
+        xs = data["values"]
+        divisor = len(xs) - int(name == "sample_variance")
+        require(divisor > 0, "insufficient_data")
+        mean = bounded(total(xs) / len(xs))
+        return total((x - mean)**2 for x in xs) / divisor
+
+    if name.startswith("regression_"):
+        xs, ys = data["x"], data["y"]
+        require(len(xs) >= 2, "insufficient_data")
+        mx = bounded(total(xs) / len(xs))
+        my = bounded(total(ys) / len(ys))
+        xx = total((x - mx)**2 for x in xs)
+        require(xx > 0, "constant_predictor")
+        xy = total((x - mx)*(y - my) for x, y in zip(xs, ys))
+        slope = bounded(xy / xx)
+        return slope if name == "regression_slope" else my - slope*mx
+
+    if name == "interpolate":
+        a, b, x = data["x0"], data["x1"], data["x"]
+        require(a != b, "coincident_points")
+        require(min(a, b) <= x <= max(a, b), "extrapolation")
+        t = bounded((x - a) / (b - a))
+        return data["y0"] + t * (data["y1"] - data["y0"])
+
+    if name == "bayes_binary":
+        require(all(0 <= v <= 1 for v in data.values()), "invalid_probability")
+        p = data["prior"]
+        joint = p * data["hit"]
+        evidence = bounded(joint + (1 - p)*data["false_positive"])
+        require(evidence > 0, "impossible_evidence")
+        return joint / evidence
+
+    if name == "mean_speed":
+        ds, vs = data["distances"], data["speeds"]
+        require(all(d > 0 for d in ds) and all(v > 0 for v in vs), "nonpositive_leg")
+        return total(ds) / total(d/v for d, v in zip(ds, vs))
+    raise ValueError("invalid_formula")
+
+
+def formula(request, response):
+    require({"formula", "inputs"} <= request.keys() <=
+            {"mode", "id", "formula", "inputs", "claim", "atol"}, "invalid_request")
+    name, inputs = request["formula"], request["inputs"]
+    require(isinstance(name, str) and name in FORMULAS, "invalid_formula")
+    spec = FORMULAS[name]
+    require(isinstance(inputs, dict) and inputs.keys() == spec.keys(), "invalid_inputs")
+    data = {}
+    lengths = set()
+    for field, shape in spec.items():
+        value = inputs[field]
+        if shape == "vector":
+            require(isinstance(value, list) and 1 <= len(value) <= 256, "invalid_vector")
+            lengths.add(len(value))
+            data[field] = [literal(x) for x in value]
+        else:
+            data[field] = literal(value)
+    require(len(lengths) <= 1, "length_mismatch")
+    result = bounded(calculate(name, data))
+    record(response, dict(request, name=name), result)
+    return response
+
+
 def run(request):
     response = {"version": VERSION, "steps": []}
     index = None
@@ -247,6 +345,8 @@ def run(request):
                     re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", ident), "invalid_id")
             response["id"] = ident
         mode = request.get("mode", "arithmetic")
+        if mode == "formula":
+            return formula(request, response)
         if mode == "units":
             return quantities(request, response)
         if mode == "equivalence":
@@ -254,6 +354,7 @@ def run(request):
         if mode == "describe":
             require(request.keys() <= {"id", "mode"}, "invalid_request")
             return dict(response, status="ready", modes={
+                "formula": FORMULAS,
                 "arithmetic": [*OPS, "round"],
                 "units": ["convert", "add", "sub", "mul", "div"],
                 "equivalence": "rational polynomial identity, **, constant denominators"

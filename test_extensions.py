@@ -87,7 +87,7 @@ class RetrievalChecks(unittest.TestCase):
     def test_lookup(self):
         from lookup import lookup
         rows = list(lookup(""))
-        self.assertEqual(len(rows), 9)
+        self.assertEqual(len(rows), 18)
         for row in rows:
             self.assertEqual(run(row["request"]), row["expected"])
         self.assertEqual(next(lookup("DOMINIO"))["id"], "catch-domain-loss")

@@ -243,6 +243,461 @@
         "mode"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "weighted_mean"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "values",
+            "weights"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "values": {
+              "$ref": "#/$defs/vector"
+            },
+            "weights": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "pooled_rate"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "successes",
+            "trials"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "successes": {
+              "$ref": "#/$defs/vector"
+            },
+            "trials": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "sample_variance"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "values": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "population_variance"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "values": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "regression_slope"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/vector"
+            },
+            "y": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "regression_intercept"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/vector"
+            },
+            "y": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "interpolate"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "x0",
+            "y0",
+            "x1",
+            "y1",
+            "x"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x0": {
+              "$ref": "#/$defs/numberString"
+            },
+            "y0": {
+              "$ref": "#/$defs/numberString"
+            },
+            "x1": {
+              "$ref": "#/$defs/numberString"
+            },
+            "y1": {
+              "$ref": "#/$defs/numberString"
+            },
+            "x": {
+              "$ref": "#/$defs/numberString"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "bayes_binary"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "prior",
+            "hit",
+            "false_positive"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "prior": {
+              "$ref": "#/$defs/numberString"
+            },
+            "hit": {
+              "$ref": "#/$defs/numberString"
+            },
+            "false_positive": {
+              "$ref": "#/$defs/numberString"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "mode",
+        "formula",
+        "inputs"
+      ],
+      "properties": {
+        "mode": {
+          "const": "formula"
+        },
+        "formula": {
+          "const": "mean_speed"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "distances",
+            "speeds"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "distances": {
+              "$ref": "#/$defs/vector"
+            },
+            "speeds": {
+              "$ref": "#/$defs/vector"
+            }
+          }
+        },
+        "claim": {
+          "$ref": "#/$defs/numberString"
+        },
+        "atol": {
+          "$ref": "#/$defs/numberString"
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "atol": [
+          "claim"
+        ]
+      }
     }
-  ]
+  ],
+  "$defs": {
+    "numberString": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^-?[0-9]+([./][0-9]+)?$"
+    },
+    "vector": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/numberString"
+      }
+    }
+  }
 }
