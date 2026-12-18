@@ -1,0 +1,9 @@
+{"id":"density-volume-to-mass","mode":"units","steps":[{"name":"mass","op":"mul","args":[["125.5","mL"],["1.2","g/mL"]],"to":"g","claim":"150"}]}
+{"id":"power-time-energy","mode":"units","steps":[{"name":"runtime","op":"add","args":[["2","h"],["30","min"]],"to":"s"},{"name":"energy","op":"mul","args":[["240","W"],"$runtime"],"to":"kWh","claim":"0.6"}]}
+{"id":"catch-area-vs-volume","mode":"units","steps":[{"name":"volume","op":"mul","args":[["10","cm"],["20","mm"]],"to":"mL"}]}
+{"id":"speed-normalize","mode":"units","steps":[{"name":"speed","op":"convert","args":[["90","km/h"]],"to":"m/s","claim":"25"}]}
+{"id":"unit-cancellation","mode":"units","steps":[{"name":"ratio","op":"div","args":[["2","m"],["50","cm"]],"to":"1","claim":"4"}]}
+{"id":"refactor-distributive","mode":"equivalence","left":"(price + fee) * (1 - discount/100)","right":"price + fee - (price*discount + fee*discount)/100"}
+{"id":"catch-false-samples","mode":"equivalence","left":"x**2","right":"x"}
+{"id":"catch-domain-loss","mode":"equivalence","left":"x/x","right":"1"}
+{"id":"avoid-early-rounding","steps":[{"name":"part","op":"div","args":["1","3"]},{"name":"whole","op":"mul","args":["$part","3"],"claim":"1"}]}

@@ -1,10 +1,11 @@
 """Deterministic exact arithmetic for tool-calling agents."""
+import ast
 import json
 import re
 import sys
 from fractions import Fraction
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 LIMIT = 65536
 OPS = {
     "add": lambda a, b: a + b,
@@ -34,21 +35,234 @@ def bounded(x):
     return x
 
 
+# Dimensions in order length, mass, time. Factors convert to m, kg, s.
+UNITS = {
+    "1": (1, (0, 0, 0)),
+    "mm": (Fraction(1, 1000), (1, 0, 0)),
+    "cm": (Fraction(1, 100), (1, 0, 0)),
+    "m": (1, (1, 0, 0)), "km": (1000, (1, 0, 0)),
+    "in": (Fraction(127, 5000), (1, 0, 0)),
+    "g": (Fraction(1, 1000), (0, 1, 0)), "kg": (1, (0, 1, 0)),
+    "ms": (Fraction(1, 1000), (0, 0, 1)),
+    "s": (1, (0, 0, 1)), "min": (60, (0, 0, 1)), "h": (3600, (0, 0, 1)),
+    "L": (Fraction(1, 1000), (3, 0, 0)),
+    "mL": (Fraction(1, 1000000), (3, 0, 0)),
+    "N": (1, (1, 1, -2)), "Pa": (1, (-1, 1, -2)),
+    "J": (1, (2, 1, -2)), "W": (1, (2, 1, -3)),
+    "kW": (1000, (2, 1, -3)), "Wh": (3600, (2, 1, -2)),
+    "kWh": (3600000, (2, 1, -2)),
+}
+
+
+def combine(left, right, sign):
+    return tuple(a + sign*b for a, b in zip(left, right))
+
+
+def unit(label):
+    require(isinstance(label, str) and 1 <= len(label) <= 64, "invalid_unit")
+    factor, dims = Fraction(1), (0, 0, 0)
+    # One optional slash. The entire product after it is the denominator.
+    parts = label.split("/")
+    require(len(parts) <= 2, "invalid_unit")
+    for side, part in enumerate(parts):
+        for token in part.split("*"):
+            match = re.fullmatch(r"([A-Za-z]+|1)(?:\^([1-6]))?", token)
+            require(match and match[1] in UNITS, "invalid_unit")
+            scale, vector = UNITS[match[1]]
+            power = int(match[2] or 1) * (-1 if side else 1)
+            factor *= Fraction(scale) ** power
+            dims = combine(dims, vector, power)
+    return factor, dims
+
+
+def quantities(request, response):
+    require(request.keys() <= {"id", "mode", "steps"}, "invalid_request")
+    steps = request.get("steps")
+    require(isinstance(steps, list) and 1 <= len(steps) <= 128, "invalid_steps")
+    known = {}
+    for i, step in enumerate(steps):
+        response["index"] = i
+        require(isinstance(step, dict) and
+                {"name", "op", "args", "to"} <= step.keys() <=
+                {"name", "op", "args", "to", "claim", "atol"}, "invalid_step")
+        name, op, args = step["name"], step["op"], step["args"]
+        require(isinstance(name, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,31}", name)
+                and name not in known, "invalid_name")
+        require(op in ("convert", "add", "sub", "mul", "div"), "invalid_op")
+        require(isinstance(args, list) and len(args) == (1 if op == "convert" else 2),
+                "invalid_args")
+        inputs = []
+        for arg in args:
+            if isinstance(arg, str) and arg.startswith("$"):
+                require(arg[1:] in known, "unknown_reference")
+                inputs.append(known[arg[1:]])
+            else:
+                require(isinstance(arg, list) and len(arg) == 2, "invalid_quantity")
+                scale, dim = unit(arg[1])
+                inputs.append((bounded(literal(arg[0]) * scale), dim))
+        value, dim = inputs[0]
+        if op != "convert":
+            other, dim2 = inputs[1]
+            if op in ("add", "sub"):
+                require(dim == dim2, "incompatible_operands")
+            else:
+                dim = combine(dim, dim2, 1 if op == "mul" else -1)
+            value = OPS[op](value, other)
+        scale, target = unit(step["to"])
+        if dim != target:
+            response.update(actual_dimension=list(dim), target_dimension=list(target))
+            raise ValueError("incompatible_target")
+        known[name] = bounded(value), dim
+        record(response, step, bounded(value / scale), unit=step["to"])
+    response.pop("index")
+    return response
+
+
+def record(response, step, value, **extra):
+    name = step["name"]
+    row = dict(name=name, value=str(value), **extra)
+    require("atol" not in step or "claim" in step, "missing_claim")
+    if "claim" in step:
+        delta = value - literal(step["claim"])
+        tol = literal(step.get("atol", "0"))
+        require(tol >= 0, "invalid_tolerance")
+        match = abs(delta) <= tol
+        row.update(match=match, delta=str(delta))
+        if not match:
+            response.setdefault("first_mismatch", name)
+            response["status"] = "mismatch"
+        elif response["status"] == "computed":
+            response["status"] = "matched"
+    response["steps"].append(row)
+
+
+# Sparse rational polynomials. Monomials are sorted tuples of variable names.
+def put(poly, key, value):
+    require(len(key) <= 16, "degree_limit")
+    coef = bounded(poly.get(key, 0) + value)
+    if coef:
+        poly[key] = coef
+    else:
+        poly.pop(key, None)
+    require(len(poly) <= 256, "term_limit")
+
+
+def polynomial(source, variables, budget):
+    require(isinstance(source, str) and 1 <= len(source) <= 512 and
+            re.fullmatch(r"[A-Za-z0-9_ +*/().-]+", source), "invalid_expression")
+    source = source.strip()
+    try:
+        root = ast.parse(source, mode="eval")
+    except SyntaxError:
+        raise ValueError("invalid_expression") from None
+    require(sum(1 for _ in ast.walk(root)) <= 384, "expression_limit")
+
+    def multiply(left, right):
+        budget[0] -= len(left) * len(right)
+        require(budget[0] >= 0, "work_limit")
+        result = {}
+        for x, a in left.items():
+            for y, b in right.items():
+                put(result, tuple(sorted(x + y)), a * b)
+        return result
+
+    def visit(node):
+        if isinstance(node, ast.Constant):
+            coef = literal(ast.get_source_segment(source, node))
+            return {(): coef} if coef else {}
+        if isinstance(node, ast.Name):
+            require(re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,31}", node.id), "invalid_variable")
+            variables.add(node.id)
+            require(len(variables) <= 12, "variable_limit")
+            return {(node.id,): Fraction(1)}
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            return multiply({(): -1 if isinstance(node.op, ast.USub) else 1}, visit(node.operand))
+        require(isinstance(node, ast.BinOp), "unsupported_expression")
+        left = visit(node.left)
+        if isinstance(node.op, ast.Pow):
+            require(isinstance(node.right, ast.Constant) and type(node.right.value) is int
+                    and 0 <= node.right.value <= 16, "invalid_power")
+            result = {(): Fraction(1)}
+            for _ in range(node.right.value):
+                result = multiply(result, left)
+            return result
+        right = visit(node.right)
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            sign = 1 if isinstance(node.op, ast.Add) else -1
+            for key, coef in right.items():
+                put(left, key, sign * coef)
+            return left
+        if isinstance(node.op, ast.Mult):
+            return multiply(left, right)
+        if isinstance(node.op, ast.Div):
+            require(right.keys() <= {()}, "variable_denominator")
+            return multiply(left, {(): Fraction(1) / right.get((), 0)})
+        raise ValueError("unsupported_expression")
+
+    return visit(root.body)
+
+
+def substitute(poly, name, n):
+    result = {}
+    for key, coef in poly.items():
+        put(result, tuple(v for v in key if v != name), coef * n ** key.count(name))
+    return result
+
+
+def compare(request, response):
+    require({"left", "right"} <= request.keys() <= {"mode", "left", "right", "id"},
+            "invalid_request")
+    variables, budget = set(), [20000]
+    left, right = [polynomial(request[k], variables, budget) for k in ("left", "right")]
+    diff = left.copy()
+    for key, coef in right.items():
+        put(diff, key, -coef)
+    if not diff:
+        return dict(response, status="equivalent")
+    # Preserve a nonzero residual at each substitution. A degree d nonzero
+    # coefficient polynomial has at most d distinct roots over the rationals.
+    witness = {}
+    for name in sorted(variables):
+        for n in range(17):
+            trial = substitute(diff, name, n)
+            if trial:
+                diff = trial
+                witness[name] = str(n)
+                left, right = substitute(left, name, n), substitute(right, name, n)
+                break
+    return dict(response, status="different", witness=witness,
+                left=str(left.get((), 0)), right=str(right.get((), 0)))
+
+
 def run(request):
     response = {"version": VERSION, "steps": []}
     index = None
+    response["status"] = "computed"
     try:
-        require(isinstance(request, dict) and set(request) <= {"id", "steps"},
+        require(isinstance(request, dict),
                 "invalid_request")
         if "id" in request:
             ident = request["id"]
             require(isinstance(ident, str) and
                     re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", ident), "invalid_id")
             response["id"] = ident
+        mode = request.get("mode", "arithmetic")
+        if mode == "units":
+            return quantities(request, response)
+        if mode == "equivalence":
+            return compare(request, response)
+        if mode == "describe":
+            require(request.keys() <= {"id", "mode"}, "invalid_request")
+            return dict(response, status="ready", modes={
+                "arithmetic": [*OPS, "round"],
+                "units": ["convert", "add", "sub", "mul", "div"],
+                "equivalence": "rational polynomial identity, **, constant denominators"
+            }, units=sorted(UNITS), schema="request.schema.json", recipes="recipes.jsonl")
+        require(mode == "arithmetic" and request.keys() <= {"mode", "id", "steps"},
+                "invalid_request")
         steps = request.get("steps")
         require(isinstance(steps, list) and 1 <= len(steps) <= 128, "invalid_steps")
         values = {}
-        status = "computed"
         for index, step in enumerate(steps):
             require(isinstance(step, dict) and
                     {"name", "op", "args"} <= step.keys() <=
@@ -72,24 +286,11 @@ def run(request):
             else:
                 value = OPS[op](a, b)
             values[name] = bounded(value)
-            row = {"name": name, "value": str(value)}
-            require("atol" not in step or "claim" in step, "missing_claim")
-            if "claim" in step:
-                delta = value - literal(step["claim"])
-                tol = literal(step.get("atol", "0"))
-                require(tol >= 0, "invalid_tolerance")
-                match = abs(delta) <= tol
-                row.update(match=match, delta=str(delta))
-                if not match:
-                    response.setdefault("first_mismatch", name)
-                    status = "mismatch"
-                elif status == "computed":
-                    status = "matched"
-            response["steps"].append(row)
-        return dict(response, status=status)
+            record(response, step, value)
+        return response
     except (ValueError, ZeroDivisionError) as error:
         code = "zero_denominator" if isinstance(error, ZeroDivisionError) else str(error)
-        return dict(response, status="error", code=code, index=index)
+        return dict(response, status="error", code=code, index=response.get("index", index))
 
 
 def unique(pairs):

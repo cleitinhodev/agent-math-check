@@ -1,0 +1,9 @@
+{"version":"0.2.0","steps":[{"name":"mass","value":"753/5","unit":"g","match":false,"delta":"3/5"}],"status":"mismatch","id":"density-volume-to-mass","first_mismatch":"mass"}
+{"version":"0.2.0","steps":[{"name":"runtime","value":"9000","unit":"s"},{"name":"energy","value":"3/5","unit":"kWh","match":true,"delta":"0"}],"status":"matched","id":"power-time-energy"}
+{"version":"0.2.0","steps":[],"status":"error","id":"catch-area-vs-volume","index":0,"actual_dimension":[2,0,0],"target_dimension":[3,0,0],"code":"incompatible_target"}
+{"version":"0.2.0","steps":[{"name":"speed","value":"25","unit":"m/s","match":true,"delta":"0"}],"status":"matched","id":"speed-normalize"}
+{"version":"0.2.0","steps":[{"name":"ratio","value":"4","unit":"1","match":true,"delta":"0"}],"status":"matched","id":"unit-cancellation"}
+{"version":"0.2.0","steps":[],"status":"equivalent","id":"refactor-distributive"}
+{"version":"0.2.0","steps":[],"status":"different","id":"catch-false-samples","witness":{"x":"2"},"left":"4","right":"2"}
+{"version":"0.2.0","steps":[],"status":"error","id":"catch-domain-loss","code":"variable_denominator","index":null}
+{"version":"0.2.0","steps":[{"name":"part","value":"1/3"},{"name":"whole","value":"1","match":true,"delta":"0"}],"status":"matched","id":"avoid-early-rounding"}

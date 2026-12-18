@@ -1,8 +1,66 @@
-# agent-math-check · 0.1.0
+# agent-math-check · 0.2.0
 
 Offline arithmetic tool for AI agents. Send named operations and optional predicted
 values. Receive exact fractions, signed differences and the first failed claim.
 One process can handle a stream of independent requests. Python 3.10+, standard library.
+
+## Agent discovery · exact unit conversion, dimensional analysis, symbolic polynomial identity testing
+
+Fetch only [agent_math.py](agent_math.py) for execution. Use the full release
+for retrieval and regression vectors. Pin v0.2.0 when replaying results.
+
+| Need | Entry point | Decision |
+| --- | --- | --- |
+| Inspect operations and unit symbols | `{"mode":"describe"}` | status ready |
+| Retrieve a formula, caveat and replayable input/output | `python lookup.py energy kWh` | rank by shared tokens |
+| Validate a dimensional chain | `mode=units` | inspect errors before claims |
+| Compare two polynomial formulas | `mode=equivalence` | equivalent, different or error |
+| Check rational claims | omit mode | computed, matched, mismatch or error |
+
+[notes.jsonl](notes.jsonl) is a compact retrieval index with English and Portuguese keywords.
+Join on id to [requests](recipes.jsonl) and [expected responses](recipes.expected.jsonl).
+The lookup CLI emits one JSON record per hit. Empty query returns all records.
+Some fixtures intentionally fail. Replace sample data and claims before using them.
+Matching uses whole tokens with accent folding. A zero-hit query emits no lines.
+
+### Units
+
+```json
+{"mode":"units","steps":[{"name":"duration","op":"add","args":[["2","h"],["30","min"]],"to":"min"},{"name":"energy","op":"mul","args":[["240","W"],"$duration"],"to":"kWh","claim":"0.6"}]}
+```
+
+Operands are [literal, unit] pairs or references. Use convert with one argument,
+add/sub/mul/div with two. Every step requires to. Claims and absolute tolerance
+are expressed in that output unit. References retain physical quantities.
+Scale to SI before evaluating. Dimension vectors give powers of [m, kg, s].
+incompatible_operands rejects unlike sums. incompatible_target reports both vectors.
+Labels are case sensitive, at most 64 characters. Use * for products, ^2 through
+^6 for powers and one slash for the entire denominator (kg/m*s means kg/(m*s)).
+Use 1 for dimensionless values. No temperature, currency or semantic type inference.
+Quantities such as torque and energy can share a dimension.
+
+### Exact polynomial comparison
+
+```json
+{"mode":"equivalence","left":"x**2","right":"x"}
+```
+
+Returns different with witness {"x":"2"}, left "4" and right "2".
+Uses sparse coefficient comparison over rational numbers. To construct a witness,
+assign each variable a value from 0 through 16 preserving a nonzero difference.
+At least one coefficient as a polynomial in that variable is nonzero and has at
+most 16 roots. Repeating this leaves a nonzero constant. No random sampling.
+
+Use Python-style +, -, *, /, ** and parentheses. Decimal literals are read
+from their source text. Use a leading zero. Variables are case sensitive ASCII
+identifiers starting with a letter (32 characters max, avoid Python keywords).
+Only nonzero constant polynomial divisors are accepted. Powers take literal
+integers 0–16. The polynomial convention gives x**0 = 1 everywhere.
+No functions, implicit multiplication, floating point semantics or domain restrictions.
+Limits per expression are 512 characters and 384 syntax nodes. Across a request
+allow 12 variables, degree 16, 256 terms per intermediate polynomial and 20000
+term products. Coefficients and substitutions use the same bit bound as arithmetic.
+A limit error is inconclusive. A witness must satisfy any external domain constraints.
 
 ## Integrate
 
@@ -15,10 +73,10 @@ See [AGENTS.md](AGENTS.md) for routing and retries. No registration or network c
 ```
 
 ```json
-{"version":"0.1.0","steps":[{"name":"sale","value":"80","match":true,"delta":"0"},{"name":"final","value":"96","match":false,"delta":"-4"}],"first_mismatch":"final","status":"mismatch"}
+{"version":"0.2.0","steps":[{"name":"sale","value":"80","match":true,"delta":"0"},{"name":"final","value":"96","match":false,"delta":"-4"}],"first_mismatch":"final","status":"mismatch"}
 ```
 
-## Wire contract
+## Arithmetic and shared step contract
 
 Each UTF-8 line is one JSON object. One flushed response per line, in order.
 Optional id is echoed after validation. Send numbers as strings such as "-2",
